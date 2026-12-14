@@ -1,0 +1,84 @@
+// API de notes VOLONTAIREMENT vulnérable. Chaque faille porte un identifiant
+// VULN-xx, repris dans TRIAGE.md. Ne jamais déployer ce code.
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const _ = require("lodash");
+const { execSync } = require("node:child_process");
+const db = require("./db");
+
+const app = express();
+app.use(express.json());
+app.use(express.static("public"));
+
+// VULN-04 : secret JWT codé en dur dans le code source.
+const JWT_SECRET = "vl4b-jwt-9f8e7d6c5b4a3210-fake-signing-key";
+
+function auth(req, res, next) {
+  const token = (req.headers.authorization || "").replace("Bearer ", "");
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    res.status(401).json({ error: "non authentifié" });
+  }
+}
+
+app.post("/login", (req, res) => {
+  const { username, password } = req.body;
+  const user = db
+    .prepare("SELECT username FROM users WHERE username = ? AND password = ?")
+    .get(username, password);
+  if (!user) return res.status(401).json({ error: "identifiants invalides" });
+  res.json({ token: jwt.sign({ username: user.username }, JWT_SECRET) });
+});
+
+// VULN-01 : injection SQL, le paramètre de recherche est concaténé dans la requête.
+app.get("/notes/search", auth, (req, res) => {
+  const q = req.query.q || "";
+  const rows = db
+    .prepare("SELECT id, title FROM notes WHERE owner = '" + req.user.username + "' AND title LIKE '%" + q + "%'")
+    .all();
+  res.json(rows);
+});
+
+// VULN-05 : IDOR, n'importe quel utilisateur connecté lit la note d'un autre.
+// Aucun scanner statique ne le voit : c'est une faille de logique métier.
+app.get("/notes/:id", auth, (req, res) => {
+  const note = db.prepare("SELECT * FROM notes WHERE id = ?").get(req.params.id);
+  if (!note) return res.status(404).json({ error: "introuvable" });
+  res.json(note);
+});
+
+app.post("/notes", auth, (req, res) => {
+  const { title, content } = req.body;
+  const info = db
+    .prepare("INSERT INTO notes (owner, title, content) VALUES (?, ?, ?)")
+    .run(req.user.username, title, content);
+  res.status(201).json({ id: info.lastInsertRowid });
+});
+
+// Faux positif attendu : la requête est concaténée, mais avec une constante du code,
+// jamais avec une entrée utilisateur.
+const STATS_TABLE = "notes";
+app.get("/stats", (req, res) => {
+  const row = db.prepare("SELECT COUNT(*) AS total FROM " + STATS_TABLE).get();
+  res.json(row);
+});
+
+// VULN-06 : injection de commande, l'hôte fourni est passé tel quel au shell.
+app.get("/diag/ping", auth, (req, res) => {
+  const out = execSync("ping -c 1 " + req.query.host, { timeout: 3000 });
+  res.type("text/plain").send(out);
+});
+
+// lodash n'est utilisé que pour _.get : la fonction vulnérable (_.template) n'est jamais appelée.
+app.get("/me", auth, (req, res) => {
+  res.json({ username: _.get(req, "user.username", "inconnu") });
+});
+
+const port = process.env.PORT || 3000;
+if (require.main === module) {
+  app.listen(port, () => console.log(`vuln-lab sur http://localhost:${port}`));
+}
+
+module.exports = app;
