@@ -57,6 +57,16 @@ app.post("/notes", auth, (req, res) => {
   res.status(201).json({ id: info.lastInsertRowid });
 });
 
+// Tri des notes : la colonne vient d'une liste blanche, jamais directement de l'utilisateur.
+const SORTS = { titre: "title ASC", recent: "id DESC" };
+app.get("/notes", auth, (req, res) => {
+  const order = SORTS[req.query.sort] || "id ASC";
+  const rows = db
+    .prepare("SELECT id, title FROM notes WHERE owner = ? ORDER BY " + order)
+    .all(req.user.username);
+  res.json(rows);
+});
+
 // Faux positif attendu : la requête est concaténée, mais avec une constante du code,
 // jamais avec une entrée utilisateur.
 const STATS_TABLE = "notes";
