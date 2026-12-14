@@ -1,5 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
+process.env.JWT_SECRET = require("node:crypto").randomBytes(32).toString("hex");
 const app = require("../src/server");
 
 test("l'API démarre et répond sur /stats", async () => {

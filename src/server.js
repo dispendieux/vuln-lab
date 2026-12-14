@@ -19,13 +19,17 @@ app.use((req, res, next) => {
 });
 app.use(express.static("public"));
 
-// VULN-04 : secret JWT codé en dur dans le code source.
-const JWT_SECRET = "vl4b-jwt-9f8e7d6c5b4a3210-fake-signing-key";
+// VULN-04 corrigée : le secret vient de l'environnement ; sans lui, l'API refuse de démarrer.
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  throw new Error("JWT_SECRET manquant ou trop court (32 caractères minimum)");
+}
+const JWT_OPTS = { algorithm: "HS256", expiresIn: "1h" };
 
 function auth(req, res, next) {
   const token = (req.headers.authorization || "").replace("Bearer ", "");
   try {
-    req.user = jwt.verify(token, JWT_SECRET);
+    req.user = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
     next();
   } catch {
     res.status(401).json({ error: "non authentifié" });
@@ -38,7 +42,7 @@ app.post("/login", (req, res) => {
     .prepare("SELECT username FROM users WHERE username = ? AND password = ?")
     .get(username, password);
   if (!user) return res.status(401).json({ error: "identifiants invalides" });
-  res.json({ token: jwt.sign({ username: user.username }, JWT_SECRET) });
+  res.json({ token: jwt.sign({ username: user.username }, JWT_SECRET, JWT_OPTS) });
 });
 
 // VULN-01 corrigée : requête paramétrée, la valeur ne peut plus modifier la structure SQL.
