@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main, before]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    uses: dispendieux/secure-pipeline/.github/workflows/devsecops.yml@ed6820054ecb282634914d37790b89533b9773c5
+    with:
+      pipeline-ref: ed6820054ecb282634914d37790b89533b9773c5
+    permissions:
+      contents: read
+      security-events: write
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: npm test
