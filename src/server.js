@@ -75,9 +75,9 @@ app.post("/notes", auth, (req, res) => {
 const SORTS = { titre: "title ASC", recent: "id DESC" };
 app.get("/notes", auth, (req, res) => {
   const order = SORTS[req.query.sort] || "id ASC";
-  const rows = db
-    .prepare("SELECT id, title FROM notes WHERE owner = ? ORDER BY " + order)
-    .all(req.user.username);
+  // Faux positif trié (TRIAGE.md, FP-01) : `order` ne peut valoir qu'une valeur de SORTS.
+  // nosemgrep: sql-string-concat-js
+  const rows = db.prepare("SELECT id, title FROM notes WHERE owner = ? ORDER BY " + order).all(req.user.username);
   res.json(rows);
 });
 
