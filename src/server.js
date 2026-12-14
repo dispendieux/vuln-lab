@@ -32,12 +32,12 @@ app.post("/login", (req, res) => {
   res.json({ token: jwt.sign({ username: user.username }, JWT_SECRET) });
 });
 
-// VULN-01 : injection SQL, le paramètre de recherche est concaténé dans la requête.
+// VULN-01 corrigée : requête paramétrée, la valeur ne peut plus modifier la structure SQL.
 app.get("/notes/search", auth, (req, res) => {
-  const q = req.query.q || "";
+  const q = String(req.query.q || "");
   const rows = db
-    .prepare("SELECT id, title FROM notes WHERE owner = '" + req.user.username + "' AND title LIKE '%" + q + "%'")
-    .all();
+    .prepare("SELECT id, title FROM notes WHERE owner = ? AND title LIKE '%' || ? || '%'")
+    .all(req.user.username, q);
   res.json(rows);
 });
 
