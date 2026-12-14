@@ -7,7 +7,16 @@ const { execSync } = require("node:child_process");
 const db = require("./db");
 
 const app = express();
-app.use(express.json());
+app.disable("x-powered-by");
+app.use(express.json({ limit: "10kb" }));
+app.use((req, res, next) => {
+  res.set({
+    "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+  });
+  next();
+});
 app.use(express.static("public"));
 
 // VULN-04 : secret JWT codé en dur dans le code source.
