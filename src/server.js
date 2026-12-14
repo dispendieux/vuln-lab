@@ -3,7 +3,7 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const _ = require("lodash");
-const { execSync } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const db = require("./db");
 
 const app = express();
@@ -89,10 +89,17 @@ app.get("/stats", (req, res) => {
   res.json(row);
 });
 
-// VULN-06 : injection de commande, l'hôte fourni est passé tel quel au shell.
+// VULN-06 corrigée : liste blanche de caractères + execFile sans shell (pas de ; | && possibles).
+const HOST_RE = /^[a-zA-Z0-9.-]{1,253}$/;
 app.get("/diag/ping", auth, (req, res) => {
-  const out = execSync("ping -c 1 " + req.query.host, { timeout: 3000 });
-  res.type("text/plain").send(out);
+  const host = String(req.query.host || "");
+  if (!HOST_RE.test(host)) return res.status(400).json({ error: "hôte invalide" });
+  try {
+    const out = execFileSync("ping", ["-c", "1", "--", host], { timeout: 3000 });
+    res.type("text/plain").send(out);
+  } catch {
+    res.status(502).json({ error: "hôte injoignable" });
+  }
 });
 
 // lodash n'est utilisé que pour _.get : la fonction vulnérable (_.template) n'est jamais appelée.
