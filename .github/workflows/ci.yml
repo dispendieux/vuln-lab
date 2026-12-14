@@ -14,9 +14,9 @@ concurrency:
 
 jobs:
   security:
-    uses: dispendieux/secure-pipeline/.github/workflows/devsecops.yml@ed6820054ecb282634914d37790b89533b9773c5
+    uses: dispendieux/secure-pipeline/.github/workflows/devsecops.yml@b74412a2f28dafaad195f3306af89333f971929f
     with:
-      pipeline-ref: ed6820054ecb282634914d37790b89533b9773c5
+      pipeline-ref: b74412a2f28dafaad195f3306af89333f971929f
     permissions:
       contents: read
       security-events: write
