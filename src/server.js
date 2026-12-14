@@ -54,10 +54,11 @@ app.get("/notes/search", auth, (req, res) => {
   res.json(rows);
 });
 
-// VULN-05 : IDOR, n'importe quel utilisateur connecté lit la note d'un autre.
-// Aucun scanner statique ne le voit : c'est une faille de logique métier.
+// VULN-05 corrigée : la note n'est renvoyée qu'à son propriétaire (404 sinon, pour ne rien révéler).
 app.get("/notes/:id", auth, (req, res) => {
-  const note = db.prepare("SELECT * FROM notes WHERE id = ?").get(req.params.id);
+  const note = db
+    .prepare("SELECT id, title, content FROM notes WHERE id = ? AND owner = ?")
+    .get(req.params.id, req.user.username);
   if (!note) return res.status(404).json({ error: "introuvable" });
   res.json(note);
 });
